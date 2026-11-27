@@ -257,10 +257,18 @@ Requirements:
 - Sound natural and idiomatic, as a native speaker would write it.
 - Keep the meaning, names, numbers and formatting. Keep paragraph and line breaks exactly.
 - If the text is already in ${NAMES[state.to]}, still return it adapted to the style rules.
+- Output ONLY the translated text itself. Do not include the <text> tags, any XML or markup, quotation marks around the whole thing, labels, or explanations.
 ${rules.map(x=>"- "+x).join("\n")}
 <text>
 ${src.value.trim()}
 </text>`;
+  }
+  // Safety net: strip any <text> wrapper or stray tags the model echoes back.
+  function cleanOutput(s){
+    let t=(s||"").trim();
+    t=t.replace(/^<\s*text\s*>/i,"").replace(/<\s*\/\s*text\s*>$/i,"");
+    t=t.replace(/^<\s*text\s*>/i,"").replace(/<\s*\/\s*text\s*>/ig,"");
+    return t.trim();
   }
 
   function copyFor(code){
@@ -326,7 +334,7 @@ ${src.value.trim()}
       const {text:res, truncated}=await sample(basePrompt(),{
         modelTier:"default", effort:"low", signal:myCtl.signal
       });
-      state.result=res.trim();
+      state.result=cleanOutput(res);
       setStatus(truncated?"Cut short. Translate a shorter section.":"Done · "+describeStyle(), truncated?"err":"");
       await revealText(state.result, myCtl.signal);
       if($("tabAlt").getAttribute("aria-selected")==="true") loadAlts();
@@ -372,12 +380,12 @@ Reply with only a JSON array: [{"text": "the full alternative translation", "not
       if(!list.length){ const q=document.createElement("p"); q.className="out placeholder"; q.textContent="No alternatives came back. Try again."; alts.append(q); }
       list.forEach((a,i)=>{
         const b=document.createElement("button"); b.className="alt"; b.type="button";
-        const t=document.createElement("span"); t.className="t"; t.textContent=a.text.trim();
+        const t=document.createElement("span"); t.className="t"; t.textContent=cleanOutput(a.text);
         const n=document.createElement("span"); n.className="n";
         const bb=document.createElement("b"); bb.textContent="Option "+(i+1);
         n.append(bb, document.createTextNode(String(a.note||"")));
         b.append(t,n);
-        b.onclick=()=>{ state.result=a.text.trim(); out.textContent=state.result; out.className="out"; state.altFor=null; showTab("main"); setStatus("Using option "+(i+1)+". Open Alternatives for more."); };
+        b.onclick=()=>{ state.result=cleanOutput(a.text); out.textContent=state.result; out.className="out"; state.altFor=null; showTab("main"); setStatus("Using option "+(i+1)+". Open Alternatives for more."); };
         alts.append(b);
       });
       state.altFor=key;
