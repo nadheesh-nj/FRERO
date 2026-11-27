@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Frerobuddy Translator</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a two-pane translation desk; source on the left, target on the right, register controls riding the target pane */
+:root{
+  --bg:#eef1f4; --surface:#ffffff; --surface-2:#f6f8fa; --line:#d6dde4;
+  --fg:#16202b; --muted:#5b6876; --accent:#1f4fd1; --accent-ink:#ffffff;
+  --accent-soft:#e3eafc; --warn:#a1420b; --warn-soft:#fdf0e6; --ok:#17734a;
+  --display:"Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --body:"Atkinson Hyperlegible", ui-sans-serif, system-ui, sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f141a; --surface:#18202a; --surface-2:#1e2833; --line:#2c3a48;
+  --fg:#e7edf3; --muted:#9aa8b6; --accent:#7ea2ff; --accent-ink:#0b1430;
+  --accent-soft:#1f2c4d; --warn:#f2a36b; --warn-soft:#3a2516; --ok:#5fd3a0; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f141a; --surface:#18202a; --surface-2:#1e2833; --line:#2c3a48;
+  --fg:#e7edf3; --muted:#9aa8b6; --accent:#7ea2ff; --accent-ink:#0b1430;
+  --accent-soft:#1f2c4d; --warn:#f2a36b; --warn-soft:#3a2516; --ok:#5fd3a0; color-scheme:dark}
+
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:16px;line-height:1.5}
+.wrap{max-width:1180px;margin:0 auto;padding-block:20px 40px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:flex;flex-direction:column;gap:16px}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-family:var(--display);font-weight:700;font-size:1.6rem;letter-spacing:-.01em;margin:0}
+h1 span{color:var(--accent)}
+.tag{font-family:var(--mono);font-size:.75rem;color:var(--muted);letter-spacing:.04em}
+
+.banner{background:var(--warn-soft);color:var(--warn);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:.92rem}
+
+/* language bar */
+.langbar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px}
+.lang{font-family:var(--display);font-weight:500;font-size:1.05rem;padding:10px 14px;background:var(--surface);border:1px solid var(--line);border-radius:10px;display:flex;align-items:center;gap:8px}
+.lang small{font-family:var(--mono);font-size:.72rem;color:var(--muted);letter-spacing:.06em}
+.swap{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer;font-size:1.15rem;display:grid;place-items:center;transition:transform .25s}
+.swap:hover{border-color:var(--accent);color:var(--accent)}
+.swap.spin{transform:rotate(180deg)}
+
+/* panes */
+.panes{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.pane{background:var(--surface);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;min-width:0;min-height:340px}
+.pane.target{background:var(--surface-2)}
+.pane-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid var(--line)}
+textarea{flex:1;border:0;outline:0;resize:none;background:transparent;color:var(--fg);font:inherit;font-size:1.15rem;line-height:1.55;padding:16px;min-height:240px}
+.out{flex:1;padding:16px;font-size:1.15rem;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
+.out.placeholder{color:var(--muted)}
+.out.example::before{content:"Example";display:inline-block;font-family:var(--mono);font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 8px;margin-bottom:8px;margin-right:100%}
+.pane-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-top:1px solid var(--line);flex-wrap:wrap}
+.count{font-family:var(--mono);font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* buttons */
+button{font:inherit}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:8px;padding:7px 12px;cursor:pointer;font-size:.9rem}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700;padding:9px 18px}
+.btn.primary:disabled{opacity:.55;cursor:default}
+.btn:focus-visible,.seg button:focus-visible,.tab:focus-visible,.swap:focus-visible,.alt:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.kbd{font-family:var(--mono);font-size:.72rem;color:var(--muted)}
+
+/* segmented controls */
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:transparent;color:var(--fg);padding:6px 13px;cursor:pointer;font-size:.88rem}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);font-weight:700}
+.seg button:disabled{color:var(--muted);cursor:not-allowed}
+.seg.off{opacity:.5}
+
+/* tabs */
+.tabs{display:flex;gap:2px}
+.tab{border:0;background:transparent;color:var(--muted);padding:6px 10px;border-radius:6px;cursor:pointer;font-size:.9rem;font-weight:700}
+.tab[aria-selected="true"]{color:var(--fg);background:var(--accent-soft)}
+
+.alts{display:flex;flex-direction:column;gap:10px;padding:14px;flex:1;min-width:0}
+.alt{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:10px;padding:12px 14px;cursor:pointer;line-height:1.5}
+.alt:hover{border-color:var(--accent)}
+.alt .t{font-size:1.05rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.alt .n{display:block;margin-top:6px;font-size:.82rem;color:var(--muted)}
+.alt .n b{font-family:var(--mono);font-weight:500;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin-right:6px}
+
+.status{font-size:.85rem;color:var(--muted);display:flex;align-items:center;gap:8px}
+.status.err{color:var(--warn)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:pulse 1s infinite ease-in-out}
+@keyframes pulse{50%{opacity:.25}}
+@media (prefers-reduced-motion: reduce){.dot{animation:none}.swap{transition:none}}
+
+/* loading shimmer in the output while waiting on the model */
+.skeleton{display:flex;flex-direction:column;gap:11px;padding:4px 0}
+.skeleton span{height:14px;border-radius:7px;background:linear-gradient(90deg,var(--line) 25%,var(--surface) 37%,var(--line) 63%);background-size:400% 100%;animation:shimmer 1.3s linear infinite}
+.skeleton span:nth-child(1){width:92%}
+.skeleton span:nth-child(2){width:80%}
+.skeleton span:nth-child(3){width:96%}
+.skeleton span:nth-child(4){width:64%}
+@keyframes shimmer{0%{background-position:100% 0}100%{background-position:-100% 0}}
+/* indeterminate progress line across the top of the target pane */
+.pane.target{position:relative;overflow:hidden}
+.pane.target.working::after{content:"";position:absolute;top:0;left:0;height:3px;width:40%;background:var(--accent);border-radius:0 3px 3px 0;animation:slide 1.1s ease-in-out infinite}
+@keyframes slide{0%{left:-40%}100%{left:100%}}
+/* caret while the translation types in */
+.out.typing::after{content:"";display:inline-block;width:2px;height:1.05em;background:var(--accent);margin-left:1px;vertical-align:-2px;animation:blink .9s step-end infinite}
+@keyframes blink{50%{opacity:0}}
+/* spinner on the Translate button */
+.btn.primary.busy{position:relative;color:transparent}
+.btn.primary.busy::after{content:"";position:absolute;inset:0;margin:auto;width:16px;height:16px;border:2px solid var(--accent-ink);border-top-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){
+  .skeleton span,.pane.target.working::after,.out.typing::after,.btn.primary.busy::after{animation:none}
+}
+
+.legend{font-size:.85rem;color:var(--muted);max-width:70ch}
+.legend b{color:var(--fg)}
+
+@media (max-width:760px){
+  .panes{grid-template-columns:1fr}
+  .pane{min-height:220px}
+  textarea{min-height:160px}
+}
+.settings{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.settings label{font-size:.85rem;color:var(--muted);display:flex;flex-direction:column;gap:4px;flex:1;min-width:200px}
+.settings input,.settings select{font:inherit;font-size:.95rem;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--fg)}
+.settings .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.settings p{margin:0;font-size:.82rem;color:var(--muted)}
+.settings a{color:var(--accent)}
+body{margin:0}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <h1>Frerobuddy <span>EN ⇄ FR</span></h1>
+    <div class="tag">English ⇄ French</div>
+  </header>
+
+  <div class="langbar">
+    <div class="lang" id="fromLang">English <small>EN</small></div>
+    <button class="swap" id="swap" title="Swap languages" aria-label="Swap languages">⇄</button>
+    <div class="lang" id="toLang">Français <small>FR</small></div>
+  </div>
+
+  <div class="panes">
+    <section class="pane">
+      <div class="pane-top">
+        <span class="tag" id="srcLabel">SOURCE · ENGLISH</span>
+        <button class="btn" id="clear">Clear</button>
+      </div>
+      <textarea id="src" spellcheck="true" aria-label="Text to translate">Hi Claire, thanks for sending the draft so quickly. Could you take another look at the second paragraph before Friday? Let me know if you need anything from me.</textarea>
+      <div class="pane-foot">
+        <span class="count" id="count">0 / 5000</span>
+        <div class="controls">
+          <span class="kbd">Ctrl + Enter</span>
+          <button class="btn primary" id="go">Translate</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="pane target">
+      <div class="pane-top">
+        <div class="tabs" role="tablist">
+          <button class="tab" role="tab" id="tabMain" aria-selected="true">Translation</button>
+          <button class="tab" role="tab" id="tabAlt" aria-selected="false">Alternatives</button>
+        </div>
+        <div class="controls">
+          <div class="seg" id="regSeg" role="group" aria-label="Register">
+            <button id="regFormal" data-v="formal" aria-pressed="false">Formal</button>
+            <button id="regInformal" data-v="informal" aria-pressed="false">Informal</button>
+          </div>
+          <div class="seg" id="addrSeg" role="group" aria-label="Form of address">
+            <button id="addrTu" data-v="tu" aria-pressed="false">Tu</button>
+            <button id="addrVous" data-v="vous" aria-pressed="false">Vous</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="out example" id="out">Bonjour Claire, merci de m'avoir envoyé le brouillon aussi rapidement. Pourrais-tu relire le deuxième paragraphe avant vendredi ? Dis-moi si tu as besoin de quoi que ce soit de ma part.</div>
+      <div class="alts" id="alts" hidden></div>
+
+      <div class="pane-foot">
+        <div class="status" id="status">Pick a style, then translate.</div>
+        <div class="controls">
+          <button class="btn" id="stop" hidden>Stop</button>
+          <button class="btn" id="copy">Copy</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <p class="legend"><b>Formal / Informal</b> sets the tone. <b>Tu / Vous</b> sets how French addresses the reader and switches the whole text at once. Click a selected button again to go back to automatic. Click any line in <b>Alternatives</b> to use it. <b>Paste</b> anywhere on the page, or replace the whole box with Ctrl+A then Ctrl+V, and it detects the language and translates straight away.</p>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const src=$("src"), out=$("out"), alts=$("alts"), statusEl=$("status");
+  const MAX=5000;
+  const state={ from:"en", to:"fr", reg:null, addr:null, result:"", altFor:null, busy:false };
+  let sample=null, ctl=null, sampleReady=false;
+
+  const NAMES={en:"English",fr:"French"};
+  const LABEL={en:"English",fr:"Français"};
+
+  // restore prefs
+  try{ const p=JSON.parse(localStorage.getItem("passerelle")||"{}");
+    if(p.from==="fr"){state.from="fr";state.to="en";}
+    if(["formal","informal"].includes(p.reg)) state.reg=p.reg;
+    if(["tu","vous"].includes(p.addr)) state.addr=p.addr;
+  }catch(e){}
+  const save=()=>{ try{localStorage.setItem("passerelle",JSON.stringify({from:state.from,reg:state.reg,addr:state.addr}))}catch(e){} };
+
+  function setStatus(msg,kind){
+    statusEl.className="status"+(kind==="err"?" err":"");
+    statusEl.innerHTML="";
+    if(kind==="busy"){const d=document.createElement("span");d.className="dot";statusEl.append(d);}
+    statusEl.append(document.createTextNode(msg));
+  }
+
+  function renderLangs(){
+    $("fromLang").innerHTML=`${LABEL[state.from]} <small>${state.from.toUpperCase()}</small>`;
+    $("toLang").innerHTML=`${LABEL[state.to]} <small>${state.to.toUpperCase()}</small>`;
+    $("srcLabel").textContent="SOURCE · "+NAMES[state.from].toUpperCase();
+    const fr = state.to==="fr";
+    $("addrSeg").classList.toggle("off",!fr);
+    for(const b of $("addrSeg").querySelectorAll("button")){ b.disabled=!fr; b.title=fr?"":"Tu / Vous apply when translating into French"; }
+    renderSegs();
+  }
+  function renderSegs(){
+    for(const b of $("regSeg").querySelectorAll("button")) b.setAttribute("aria-pressed", String(state.reg===b.dataset.v));
+    for(const b of $("addrSeg").querySelectorAll("button")) b.setAttribute("aria-pressed", String(state.addr===b.dataset.v && state.to==="fr"));
+  }
+  function updateCount(){ $("count").textContent=`${src.value.length} / ${MAX}`; }
+
+  function styleRules(){
+    const r=[];
+    if(state.reg==="formal") r.push("Use a formal, professional register.");
+    if(state.reg==="informal") r.push("Use a casual, informal, natural conversational register.");
+    if(state.to==="fr"){
+      if(state.addr==="tu") r.push("Address the reader with \"tu\" throughout: use tu/toi, te, ton/ta/tes, and the matching second-person-singular verb forms and imperatives. Never use \"vous\" to address the reader.");
+      if(state.addr==="vous") r.push("Address the reader with \"vous\" throughout: use vous, votre/vos, and the matching vous verb forms and imperatives. Never use \"tu\" to address the reader.");
+    }
+    return r;
+  }
+  function basePrompt(){
+    const rules=styleRules();
+    return `You are a professional ${NAMES[state.from]}-to-${NAMES[state.to]} translator.
+Translate the text inside <text> from ${NAMES[state.from]} into ${NAMES[state.to]}.
+Requirements:
+- Sound natural and idiomatic, as a native speaker would write it.
+- Keep the meaning, names, numbers and formatting. Keep paragraph and line breaks exactly.
+- If the text is already in ${NAMES[state.to]}, still return it adapted to the style rules.
+${rules.map(x=>"- "+x).join("\n")}
+<text>
+${src.value.trim()}
+</text>`;
+  }
+
+  function copyFor(code){
+    switch(code){
+      case "not_granted": return "Claude access was declined for this page. Reload and allow it to translate.";
+      case "sampling_disabled": return "Claude isn't available on this account.";
+      case "rate_limited": return "Too many requests right now. Wait a moment and try again.";
+      case "session_expired": return "Your Claude session expired. Sign in again.";
+      case "refused": return "Claude declined to translate this text.";
+      case "prompt_too_large": return "This text is too long. Translate a shorter section.";
+      case "invalid_json": return "The alternatives came back in an unexpected shape. Try again.";
+      case "no_endpoint": return "Can't reach the translation service. Check the address in Settings.";
+      case "bad_key": return "The service rejected the request. Check the Worker's API keys.";
+      default: return "Something went wrong. Try again.";
+    }
+  }
+  function permanent(code){ return ["not_granted","sampling_disabled","not_declared","capability_disabled","capability_removed"].includes(code); }
+
+  function busy(on){
+    state.busy=on;
+    $("go").disabled=on;
+    $("go").classList.toggle("busy",on);
+    $("stop").hidden=!on;
+    document.querySelector(".pane.target").classList.toggle("working",on);
+  }
+
+  const reduceMotion = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function showSkeleton(){
+    out.className="out";
+    out.innerHTML='<div class="skeleton"><span></span><span></span><span></span><span></span></div>';
+  }
+
+  // Reveal the finished translation word by word so it feels live.
+  function revealText(full, signal){
+    return new Promise(resolve=>{
+      if(reduceMotion || full.length>1200){ out.className="out"; out.textContent=full; return resolve(); }
+      out.className="out typing"; out.textContent="";
+      const parts=full.split(/(\s+)/);     // keep the whitespace chunks
+      let i=0, acc="";
+      const step=()=>{
+        if(signal && signal.aborted){ out.className="out"; out.textContent=full; return resolve(); }
+        acc+=parts[i++]||"";
+        out.textContent=acc;
+        if(i<parts.length){ setTimeout(step, 18); }
+        else { out.className="out"; resolve(); }
+      };
+      step();
+    });
+  }
+
+  async function translate(){
+    const text=src.value.trim();
+    if(!text){ out.textContent="Type or paste text on the left."; out.className="out placeholder"; return; }
+    if(!sample){ openSettings(); setStatus(copyFor("no_endpoint"),"err"); return; }
+    ctl?.abort();
+    const myCtl=ctl=new AbortController();
+    busy(true); showTab("main");
+    showSkeleton();
+    setStatus("Translating", "busy");
+    state.altFor=null; alts.innerHTML="";
+    try{
+      const {text:res, truncated}=await sample(basePrompt(),{
+        modelTier:"default", effort:"low", signal:myCtl.signal
+      });
+      state.result=res.trim();
+      setStatus(truncated?"Cut short. Translate a shorter section.":"Done · "+describeStyle(), truncated?"err":"");
+      await revealText(state.result, myCtl.signal);
+      if($("tabAlt").getAttribute("aria-selected")==="true") loadAlts();
+    }catch(e){
+      const restore=()=>{ out.className=state.result?"out":"out placeholder"; out.textContent=state.result||""; };
+      if(e.code==="cancelled"){ if(e.text){out.className="out";out.textContent=e.text;} else restore(); setStatus("Stopped."); }
+      else{
+        if(e.text){ out.className="out"; out.textContent=e.text; } else restore();
+        setStatus((e.message ? e.message : copyFor(e.code)),"err");
+        if(["no_endpoint","bad_key"].includes(e.code)) openSettings();
+      }
+    }finally{ if(ctl===myCtl) busy(false); }
+  }
+
+  function describeStyle(){
+    const p=[];
+    p.push(state.reg? (state.reg==="formal"?"Formal":"Informal") : "Auto tone");
+    if(state.to==="fr") p.push(state.addr? state.addr==="tu"?"Tu":"Vous" : "Auto tu/vous");
+    return p.join(" · ");
+  }
+
+  async function loadAlts(){
+    const key=JSON.stringify([src.value.trim(),state.from,state.to,state.reg,state.addr,state.result]);
+    if(state.altFor===key) return;
+    if(!state.result){ alts.innerHTML=""; const p=document.createElement("p"); p.className="out placeholder"; p.textContent="Translate something first, then come back for alternatives."; alts.append(p); return; }
+    if(!sample){ openSettings(); setStatus(copyFor("no_endpoint"),"err"); return; }
+    ctl?.abort(); const myCtl=ctl=new AbortController();
+    busy(true); setStatus("Finding alternatives","busy");
+    alts.innerHTML=""; const p=document.createElement("p"); p.className="out placeholder"; p.textContent="Finding alternatives…"; alts.append(p);
+    const prompt=basePrompt()+`
+
+The current translation is:
+<current>
+${state.result}
+</current>
+
+Give 4 alternative full translations that differ meaningfully from the current one (word choice, phrasing, structure or nuance) while following every rule above.
+Reply with only a JSON array: [{"text": "the full alternative translation", "note": "under 12 words, in English, on how it differs"}]`;
+    try{
+      const arr=await sample.json(prompt,{modelTier:"default", effort:"low", signal:myCtl.signal});
+      alts.innerHTML="";
+      const list=(Array.isArray(arr)?arr:[]).filter(a=>a&&typeof a.text==="string"&&a.text.trim());
+      if(!list.length){ const q=document.createElement("p"); q.className="out placeholder"; q.textContent="No alternatives came back. Try again."; alts.append(q); }
+      list.forEach((a,i)=>{
+        const b=document.createElement("button"); b.className="alt"; b.type="button";
+        const t=document.createElement("span"); t.className="t"; t.textContent=a.text.trim();
+        const n=document.createElement("span"); n.className="n";
+        const bb=document.createElement("b"); bb.textContent="Option "+(i+1);
+        n.append(bb, document.createTextNode(String(a.note||"")));
+        b.append(t,n);
+        b.onclick=()=>{ state.result=a.text.trim(); out.textContent=state.result; out.className="out"; state.altFor=null; showTab("main"); setStatus("Using option "+(i+1)+". Open Alternatives for more."); };
+        alts.append(b);
+      });
+      state.altFor=key;
+      setStatus(list.length+" alternatives · "+describeStyle());
+    }catch(e){
+      alts.innerHTML="";
+      if(e.code==="cancelled"){ setStatus("Stopped."); }
+      else{ const q=document.createElement("p"); q.className="out placeholder"; q.textContent=copyFor(e.code); alts.append(q); setStatus(copyFor(e.code),"err"); if(["no_endpoint","bad_key"].includes(e.code)) openSettings(); }
+    }finally{ if(ctl===myCtl) busy(false); }
+  }
+
+  function showTab(which){
+    const main=which==="main";
+    $("tabMain").setAttribute("aria-selected",String(main));
+    $("tabAlt").setAttribute("aria-selected",String(!main));
+    out.hidden=!main; alts.hidden=main;
+  }
+  function showUnavailable(msg){
+    setStatus(msg || "Can't reach the translation service right now.","err");
+  }
+
+  // events
+  $("go").onclick=translate;
+  $("stop").onclick=()=>ctl?.abort();
+  src.addEventListener("keydown",e=>{ if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){ e.preventDefault(); translate(); }});
+  src.addEventListener("input",()=>{ if(src.value.length>MAX) src.value=src.value.slice(0,MAX); updateCount(); });
+  $("clear").onclick=()=>{ src.value=""; updateCount(); state.result=""; state.altFor=null; out.className="out placeholder"; out.textContent="Your translation will appear here."; alts.innerHTML=""; src.focus(); };
+  $("swap").onclick=()=>{
+    [state.from,state.to]=[state.to,state.from];
+    if(state.result){ src.value=state.result; updateCount(); state.result=""; out.className="out placeholder"; out.textContent="Press Translate."; }
+    state.altFor=null; alts.innerHTML="";
+    $("swap").classList.toggle("spin");
+    save(); renderLangs();
+  };
+  function restyle(){
+    save(); renderSegs();
+    if(src.value.trim() && sampleReady) translate();
+  }
+  for(const b of $("regSeg").querySelectorAll("button")) b.onclick=()=>{ state.reg = state.reg===b.dataset.v ? null : b.dataset.v; restyle(); };
+  for(const b of $("addrSeg").querySelectorAll("button")) b.onclick=()=>{ if(state.to!=="fr") return; state.addr = state.addr===b.dataset.v ? null : b.dataset.v; restyle(); };
+  $("tabMain").onclick=()=>showTab("main");
+  $("tabAlt").onclick=()=>{ showTab("alt"); loadAlts(); };
+  $("copy").onclick=async()=>{
+    const txt = out.hidden ? "" : out.textContent;
+    if(!txt.trim()) return;
+    try{ await navigator.clipboard.writeText(txt); setStatus("Copied."); }
+    catch(e){ const r=document.createRange(); r.selectNodeContents(out); const s=getSelection(); s.removeAllRanges(); s.addRange(r); setStatus("Selected. Press Ctrl+C to copy."); }
+  };
+
+  // --- Quick translate from other apps: paste → detect language → translate ---
+  function detectLang(t){
+    const s=" "+t.toLowerCase().replace(/[^\p{L}' ]+/gu," ")+" ";
+    let fr=(t.match(/[éèêëàâçùûôîœ]/gi)||[]).length*0.6, en=0;
+    for(const w of ["le","la","les","des","du","est","et","je","vous","tu","une","pour","avec","que","qui","pas","nous","dans","sur","ce","cette","mais","ne","au","aux","merci","bonjour","c'est","j'ai"]) fr+=s.split(" "+w+" ").length-1;
+    for(const w of ["the","and","is","are","you","to","of","for","with","that","it","this","we","in","on","but","not","be","have","thanks","hello","i'm","it's","will","would"]) en+=s.split(" "+w+" ").length-1;
+    if(fr===en) return null;
+    return fr>en?"fr":"en";
+  }
+  function setDirectionFrom(lang){
+    if(!lang || lang===state.from) return false;
+    state.from=lang; state.to=lang==="en"?"fr":"en";
+    save(); renderLangs(); return true;
+  }
+  function quickTranslate(text){
+    src.value=text.slice(0,MAX); updateCount();
+    const switched=setDirectionFrom(detectLang(text));
+    state.result=""; state.altFor=null; alts.innerHTML="";
+    translate();
+    if(switched && state.busy) setStatus("Detected "+NAMES[state.from]+" · translating","busy");
+  }
+  // Paste into the page anywhere outside the box: replace the source and translate.
+  document.addEventListener("paste",e=>{
+    const el=e.target;
+    if(el===src) return;
+    // never hijack a paste into a form field (settings box, etc.)
+    if(el && (el.tagName==="INPUT" || el.tagName==="TEXTAREA" || el.isContentEditable)) return;
+    const t=e.clipboardData?.getData("text/plain")||"";
+    if(!t.trim()) return;
+    e.preventDefault(); quickTranslate(t);
+  });
+  // Paste that replaces the whole box (Ctrl+A, Ctrl+V): translate right away.
+  src.addEventListener("paste",e=>{
+    const t=e.clipboardData?.getData("text/plain")||"";
+    const all = src.selectionStart===0 && src.selectionEnd===src.value.length;
+    if(!t.trim() || !(all || !src.value.trim())) return;
+    e.preventDefault(); quickTranslate(t);
+  });
+  window.addEventListener("focus",()=>{ if(document.activeElement!==src) src.focus(); });
+
+  updateCount(); renderLangs();
+  setTimeout(()=>src.focus(),0);
+
+  // --- Web backend: calls your Cloudflare Worker, which holds the API keys ---
+  const ENDPOINT = "https://frerobuddy.nadheesh74.workers.dev";
+  const getEndpoint=()=>ENDPOINT;
+
+  async function callProxy(prompt,{onText,signal,json}={}){
+    let res;
+    try{
+      res=await fetch(getEndpoint(),{method:"POST",signal,
+        headers:{"content-type":"application/json"},
+        body:JSON.stringify({prompt, json:!!json})});
+    }catch(e){ throw {code:e?.name==="AbortError"?"cancelled":"no_endpoint"}; }
+    if(!res.ok){
+      let msg=""; try{ msg=(await res.json()).error||""; }catch(e){}
+      const code = res.status===429 ? "rate_limited"
+                 : res.status===401||res.status===403 ? "bad_key"
+                 : res.status===404||res.status===0 ? "no_endpoint"
+                 : "upstream_error";
+      throw {code,message:msg};
+    }
+    let data; try{ data=await res.json(); }catch(e){ throw {code:"upstream_error"}; }
+    const text=(data.text||"").trim();
+    if(!text) throw {code:"empty_completion"};
+    onText && onText({text, delta:text});         // non-streaming: one update
+    return {text, truncated:!!data.truncated};
+  }
+  callProxy.json=async(prompt,opts={})=>{
+    const {text}=await callProxy(prompt,{signal:opts.signal, json:true});
+    const tryParse=t=>{ try{return JSON.parse(t)}catch(e){return undefined} };
+    let v=tryParse(text.trim());
+    if(v===undefined){ const m=text.match(/```(?:json)?\s*([\s\S]*?)```/); if(m) v=tryParse(m[1]); }
+    if(v===undefined){ const a=text.search(/[\[{]/), b=Math.max(text.lastIndexOf("]"),text.lastIndexOf("}")); if(a>=0&&b>a) v=tryParse(text.slice(a,b+1)); }
+    if(v===undefined) throw {code:"invalid_json",text};
+    return v;
+  };
+
+  function openSettings(){}  // no settings panel; endpoint is baked in
+
+  sample=callProxy; sampleReady=true;
+})();
+</script>
+</body>
+</html>
